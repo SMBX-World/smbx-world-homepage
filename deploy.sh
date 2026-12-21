@@ -15,8 +15,20 @@ cd $WORK_DIR || exit
 # 拉取最新代码
 git pull origin $BRANCH
 
-# 安装依赖和构建
-bun install
+# 依赖文件变化或依赖缺失时才安装
+STATE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/deploy-deps"
+STATE_FILE="$STATE_DIR/$(basename "$WORK_DIR").sha256"
+DEPENDENCY_FINGERPRINT=$(sha256sum package.json bun.lock | sha256sum | cut -d' ' -f1)
+mkdir -p "$STATE_DIR"
+if [ ! -d node_modules ] || [ ! -f "$STATE_FILE" ] || [ "$(cat "$STATE_FILE")" != "$DEPENDENCY_FINGERPRINT" ]; then
+  echo "安装依赖..."
+  bun install
+  printf '%s\n' "$DEPENDENCY_FINGERPRINT" > "$STATE_FILE"
+else
+  echo "依赖文件未变化，跳过 bun install。"
+fi
+
+# 构建
 bun run build
 
 # 将构建结果复制到目标路径
